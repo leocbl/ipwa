@@ -50,12 +50,7 @@ def ramp(x: ArrayLike) -> tuple[np.ndarray | np.float64, np.ndarray | np.float64
     >>> c
     array([2., 0., 0.])
     """
-    x = np.asarray(x)
-    if x.dtype.kind not in "iuf":
-        raise TypeError("x must be a real numeric array")
-    if not np.all(np.isfinite(x)):
-        raise ValueError("x must contain only finite values")
-    x = x.astype(np.float64, copy=False)
+    x = _finite_array(x, "x")
     r = np.maximum(x, 0.0)
     return r, r - x
 
@@ -118,7 +113,7 @@ def solve_ieq(
     >>> C = np.array([[2.0]])
     >>> D = np.array([[0.0]])
     >>> e = np.array([1.0])
-    >>> y, r, c, error = solve_implicit_equation(x, C, D, e)
+    >>> y, r, c, error = solve_ieq(x, C, D, e)
     >>> y
     array([[-1.,  1.,  3.]])
     >>> r
@@ -134,7 +129,7 @@ def solve_ieq(
     >>> C = np.array([[1.0]])
     >>> D = np.array([[0.5]])
     >>> e = np.array([0.0])
-    >>> y, r, c, error = solve_implicit_equation(x, C, D, e)
+    >>> y, r, c, error = solve_ieq(x, C, D, e)
     >>> np.allclose(y, [[-2.0, 0.0, 4.0]])
     True
     >>> bool(np.all(error < 1e-8))
@@ -146,7 +141,7 @@ def solve_ieq(
     >>> C = np.eye(2)
     >>> D = np.array([[0.0, 0.5], [0.5, 0.0]])
     >>> e = np.zeros(2)
-    >>> y, r, c, error = solve_implicit_equation(x, C, D, e)
+    >>> y, r, c, error = solve_ieq(x, C, D, e)
     >>> np.allclose(y, [[8.0 / 3.0, -1.0], [10.0 / 3.0, -2.0]])
     True
     >>> bool(np.all(error < 1e-8))
@@ -155,16 +150,10 @@ def solve_ieq(
     if not isinstance(display, (bool, np.bool_)):
         raise TypeError("display must be boolean")
 
-    arrays = []
-    for name, value in (("x", x), ("C", C), ("D", D), ("e", e)):
-        value = np.asarray(value)
-        if value.dtype.kind not in "iuf":
-            raise TypeError(f"{name} must be a real numeric array")
-        value = value.astype(np.float64, copy=False)
-        if not np.all(np.isfinite(value)):
-            raise ValueError(f"{name} must contain only finite values")
-        arrays.append(value)
-    x, C, D, e = arrays
+    x = _finite_array(x, "x")
+    C = _finite_array(C, "C")
+    D = _finite_array(D, "D")
+    e = _finite_array(e, "e")
 
     if x.ndim != 2:
         raise ValueError("x must be a matrix with one point per column")
@@ -193,3 +182,44 @@ def solve_ieq(
     r, c = ramp(y)
     error = np.linalg.norm(y - (affine + D @ r), axis=0)
     return y, r, c, error
+
+
+def _finite_array(value: ArrayLike, name: str) -> np.ndarray:
+    """
+    Convert real numeric data to a finite float64 array.
+
+    Parameters
+    ----------
+    value : array_like
+        Real integer or floating-point data representable in float64.
+        Scalars and arrays of any shape, including empty arrays,
+        are supported.
+    name : str
+        Name of the input used in validation error messages.
+
+    Returns
+    -------
+    array : ndarray
+        Finite float64 array with the same shape as the input.
+        Scalar inputs are returned as zero-dimensional arrays.
+
+    Raises
+    ------
+    TypeError
+        If the input is not a supported real numeric array.
+    ValueError
+        If the input contains NaN or infinite values, or if its
+        conversion to float64 produces nonfinite values.
+
+    Notes
+    -----
+    Boolean, complex, string, and object arrays are not supported.
+    A copy is avoided whenever possible.
+    """
+    array = np.asarray(value)
+    if array.dtype.kind not in "iuf":
+        raise TypeError(f"{name} must be a real numeric array")
+    array = array.astype(np.float64)
+    if not np.all(np.isfinite(array)):
+        raise ValueError(f"{name} must contain only finite values")
+    return array
