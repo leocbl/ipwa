@@ -62,6 +62,7 @@ def solve_ieq(
     e: ArrayLike,
     *,
     display: bool = False,
+    z0: ArrayLike | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Solve the implicit equation y = C @ x + D @ ramp(y) + e.
@@ -78,6 +79,8 @@ def solve_ieq(
         Constant vector (shared by all p points).
     display : bool, optional
         If True, display LCP solver iterations.
+    z0 : array_like, shape (m,), optional
+        Initial guess for the ramp vector in each LCP solve.
 
     Returns
     -------
@@ -174,7 +177,7 @@ def solve_ieq(
     y = np.empty_like(affine)
     for index, column in enumerate(affine.T):
         try:
-            w, z = solve_lcp_fischer(M, -column, tol=1e-9, display=display)
+            w, z = solve_lcp_fischer(M, -column, z0=z0, tol=1e-9, display=display)
         except RuntimeError as exc:
             raise RuntimeError(f"LCP failed at input column {index}: {exc}") from exc
         y[:, index] = ramp(z)[0] - ramp(w)[0]
