@@ -89,7 +89,7 @@ class DiscreteTimePWA:
         self.e = e.reshape(m)
         self.T = T
 
-    def simulate(self, x0: ArrayLike, steps: int) -> tuple[np.ndarray, np.ndarray]:
+    def simulate(self, x0: ArrayLike, steps: int, tol: float = 1e-8,) -> tuple[np.ndarray, np.ndarray]:
         """
         Simulate a trajectory from an initial state.
 
@@ -99,6 +99,9 @@ class DiscreteTimePWA:
             Initial state.
         steps : int
             Number of state transitions. Zero returns only the initial state.
+        tol : float, optional
+            Maximum accepted Euclidean norm of the implicit equation residual.
+            Must be finite and nonnegative. Default is 1e-8.
 
         Returns
         -------
@@ -130,6 +133,9 @@ class DiscreteTimePWA:
         x0 = _finite_array(x0, "x0")
         if x0.shape not in ((n,), (n, 1)):
             raise ValueError("x0 must have shape (n,) or (n, 1)")
+        tolerance = _finite_array(tol, "tol")
+        if tolerance.ndim != 0 or tolerance < 0:
+            raise ValueError("tol must be a finite nonnegative scalar")
 
         trajectory = np.empty((n, steps + 1))
         trajectory[:, 0] = x0.reshape(n)
@@ -137,9 +143,15 @@ class DiscreteTimePWA:
         for k in range(steps):
             x = trajectory[:, k]
             try:
-                _, r, _, _ = solve_ieq(x[:, None], self.C, self.D, self.e, z0=z0)
+                _, r, _, error = solve_ieq(x[:, None], self.C, self.D, self.e, z0=z0)
             except RuntimeError as exc:
                 raise RuntimeError(f"Implicit equation failed at step {k}: {exc}") from exc
+            residual = error[0]
+            if not np.isfinite(residual) or residual > tolerance:
+                raise RuntimeError(
+                    f"Implicit equation failed at step {k}: "
+                    f"residual {residual} is nonfinite or exceeds tolerance {tol}"
+                )
             z0 = r[:, 0]
             trajectory[:, k + 1] = self.A @ x + self.B @ z0 + self.a
 
