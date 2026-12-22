@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from ipwa.ieq import _finite_array
+from ipwa._utils import _finite_array
 
 
 @pytest.mark.parametrize(

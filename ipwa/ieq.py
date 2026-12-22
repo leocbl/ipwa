@@ -4,6 +4,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from .lcp.lcp_fischer import solve_lcp_fischer
+from ._utils import _finite_array
 
 
 def ramp(x: ArrayLike) -> tuple[np.ndarray | np.float64, np.ndarray | np.float64]:
@@ -185,44 +186,3 @@ def solve_ieq(
     r, c = ramp(y)
     error = np.linalg.norm(y - (affine + D @ r), axis=0)
     return y, r, c, error
-
-
-def _finite_array(value: ArrayLike, name: str) -> np.ndarray:
-    """
-    Convert real numeric data to a finite float64 array.
-
-    Parameters
-    ----------
-    value : array_like
-        Real integer or floating-point data representable in float64.
-        Scalars and arrays of any shape, including empty arrays,
-        are supported.
-    name : str
-        Name of the input used in validation error messages.
-
-    Returns
-    -------
-    array : ndarray
-        Finite float64 array with the same shape as the input.
-        Scalar inputs are returned as zero-dimensional arrays.
-
-    Raises
-    ------
-    TypeError
-        If the input is not a supported real numeric array.
-    ValueError
-        If the input contains NaN or infinite values, or if its
-        conversion to float64 produces nonfinite values.
-
-    Notes
-    -----
-    Boolean, complex, string, and object arrays are not supported.
-    A copy is avoided whenever possible.
-    """
-    array = np.asarray(value)
-    if array.dtype.kind not in "iuf":
-        raise TypeError(f"{name} must be a real numeric array")
-    array = array.astype(np.float64)
-    if not np.all(np.isfinite(array)):
-        raise ValueError(f"{name} must contain only finite values")
-    return array
